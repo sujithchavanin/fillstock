@@ -1,0 +1,43 @@
+{
+  "xsappname": "sap-live-inventory-restock",
+  "tenant-mode": "dedicated",
+  "description": "Security descriptor for SAP S/4HANA Live Inventory & Restock Dashboard (Option 1)",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.InventoryStaff",
+      "description": "View inventory and record warehouse picks/deliveries"
+    },
+    {
+      "name": "$XSAPPNAME.InventoryManager",
+      "description": "Manage inventory, create Purchase Orders, and export reports"
+    },
+    {
+      "name": "$XSAPPNAME.InventoryAdmin",
+      "description": "Full administrative access including Users and AuditLogs"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "WarehouseStaff",
+      "description": "Warehouse Staff Role",
+      "scope-references": ["$XSAPPNAME.InventoryStaff"]
+    },
+    {
+      "name": "InventoryManager",
+      "description": "Inventory Manager Role",
+      "scope-references": [
+        "$XSAPPNAME.InventoryStaff",
+        "$XSAPPNAME.InventoryManager"
+      ]
+    },
+    {
+      "name": "InventoryAdmin",
+      "description": "System Administrator Role",
+      "scope-references": [
+        "$XSAPPNAME.InventoryStaff",
+        "$XSAPPNAME.InventoryManager",
+        "$XSAPPNAME.InventoryAdmin"
+      ]
+    }
+  ]
+}

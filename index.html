@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockPulse · Inventory & Procurement Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <!-- =====================================================================
+       AUTHENTICATION VIEW (Sign In & Sign Up)
+       ===================================================================== -->
+  <section id="loginView" class="auth-view" aria-label="Sign In or Sign Up">
+    <div class="auth-canvas" aria-hidden="true">
+      <div class="fluid-blob blob-top-right"></div>
+      <div class="fluid-blob blob-bottom-left"></div>
+      <div class="fluid-blob blob-bottom-right"></div>
+    </div>
+
+    <div class="auth-welcome">
+      <h2>StockPulse</h2>
+      <p>Multi-warehouse inventory, multimodal procurement intake, and audit-ready purchase orders.</p>
+    </div>
+
+    <main class="auth-stage">
+      <div class="auth-glass-card" id="loginCard">
+        <div class="auth-avatar-ring" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </div>
+
+        <div class="auth-mode-toggle" role="tablist" aria-label="Authentication mode">
+          <button type="button" id="tabSignInBtn" class="auth-mode-btn active" role="tab" aria-selected="true">Sign In</button>
+          <button type="button" id="tabSignUpBtn" class="auth-mode-btn" role="tab" aria-selected="false">Sign Up</button>
+        </div>
+
+        <form id="loginForm" class="auth-form" novalidate>
+          <div class="pill-input-wrap">
+            <svg class="pill-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <input type="text" id="loginUsername" class="pill-input" placeholder="Email or username" autocomplete="username" required />
+          </div>
+
+          <div class="pill-input-wrap">
+            <svg class="pill-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <input type="password" id="loginPassword" class="pill-input pill-input-pw" placeholder="Password" autocomplete="current-password" required />
+            <button type="button" id="togglePasswordBtn" class="pill-pw-toggle" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+
+          <div id="loginError" class="auth-error hidden" role="alert"></div>
+          <div id="loginInfo" class="auth-info hidden" role="status"></div>
+
+          <button type="submit" id="loginSubmitBtn" class="auth-submit-btn">
+            <span class="auth-submit-text">SIGN IN</span>
+            <span id="loginSpinner" class="auth-spinner hidden" aria-hidden="true"></span>
+          </button>
+
+          <div class="auth-aux-row">
+            <label class="remember-label">
+              <input type="checkbox" id="rememberMeCheck" />
+              <span>Remember me</span>
+            </label>
+            <button type="button" id="forgotPasswordBtn" class="forgot-link">Reset info</button>
+          </div>
+        </form>
+
+        <form id="signUpForm" class="auth-form hidden" novalidate>
+          <div class="pill-input-wrap">
+            <svg class="pill-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <input type="text" id="regFullName" class="pill-input" placeholder="Full name" required />
+          </div>
+
+          <div class="pill-input-wrap">
+            <svg class="pill-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <input type="email" id="regEmail" class="pill-input" placeholder="Work email" required />
+          </div>
+
+          <div class="auth-grid-2">
+            <div class="pill-input-wrap">
+              <svg class="pill-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <input type="password" id="regPassword" class="pill-input" placeholder="Password" required />
+            </div>
+
+            <div class="pill-input-wrap">
+              <svg class="pill-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <input type="password" id="regConfirmPassword" class="pill-input" placeholder="Confirm password" required />
+            </div>
+          </div>
+
+          <div class="auth-grid-2">
+            <div class="pill-input-wrap">
+              <select id="regRole" class="pill-input pill-select" aria-label="Role">
+                <option value="Manager">Supply Manager</option>
+                <option value="Staff">Operations Staff</option>
+                <option value="Admin">System Admin</option>
+              </select>
+            </div>
+            <div class="pill-input-wrap">
+              <select id="regWarehouse" class="pill-input pill-select" aria-label="Assigned warehouse">
+                <option value="Chennai Hub">Chennai Hub</option>
+                <option value="Bengaluru DC">Bengaluru DC</option>
+                <option value="Mumbai Depot">Mumbai Depot</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="signUpError" class="auth-error hidden" role="alert"></div>
+
+          <button type="submit" id="signUpSubmitBtn" class="auth-submit-btn">
+            <span class="auth-submit-text">CREATE ACCOUNT</span>
+            <span id="signUpSpinner" class="auth-spinner hidden" aria-hidden="true"></span>
+          </button>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- =====================================================================
+       AUTHENTICATED WORKSPACE SHELL
+       ===================================================================== -->
+  <div id="appView" class="app-view hidden">
+    <div id="appBgLayer" class="app-bg-layer" aria-hidden="true">
+      <div class="pulse-ring ring-1"></div>
+      <div class="pulse-ring ring-2"></div>
+      <div class="pulse-ring ring-3"></div>
+      <div class="pulse-ring ring-4"></div>
+      <div class="pulse-ring ring-5"></div>
+      <div class="pulse-ring ring-6"></div>
+    </div>
+
+    <aside class="app-sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <span class="sidebar-logo-img" style="font-size:18px;font-weight:800;color:var(--sap-blue);">StockPulse</span>
+      </div>
+      <div class="sidebar-section-label">Workspace</div>
+      <nav class="sidebar-nav">
+        <button type="button" id="navDashboardBtn" class="sidebar-nav-btn active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span>Inventory Dashboard</span>
+        </button>
+
+        <button type="button" id="navDocumentsBtn" class="sidebar-nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+          <span>Documents & Intake</span>
+        </button>
+
+        <button type="button" id="navAdminBtn" class="sidebar-nav-btn hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Admin & Audit Logs</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="card-subtitle">Local persistence via <code>BtpStore</code></div>
+      </div>
+    </aside>
+
+    <header class="shell-bar">
+      <div class="shell-left">
+        <h1 id="shellPageTitle" class="shell-app-title">Inventory & Procurement</h1>
+      </div>
+
+      <div class="shell-right">
+        <div class="shell-search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="globalSearchInput" class="shell-search-input" placeholder="Quick SKU search..." aria-label="Quick SKU search" />
+        </div>
+
+        <select id="warehouseSelect" class="shell-select" aria-label="Filter by warehouse">
+          <option value="All">All Warehouses</option>
+          <option value="Chennai Hub">Chennai Hub</option>
+          <option value="Bengaluru DC">Bengaluru DC</option>
+          <option value="Mumbai Depot">Mumbai Depot</option>
+        </select>
+
+        <button type="button" id="notificationBellBtn" class="shell-icon-btn" title="Critical stock alerts" aria-label="Critical stock alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span id="criticalBadge" class="bell-badge zero tabular-nums">0</span>
+        </button>
+
+        <div class="user-profile">
+          <div id="shellUserAvatar" class="user-avatar">SP</div>
+          <div class="user-meta">
+            <span id="shellUserName" class="user-name">User</span>
+            <span id="shellUserRole" class="user-role-badge">Role</span>
+          </div>
+        </div>
+
+        <button type="button" id="signOutBtn" class="btn btn-secondary btn-sm signout-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         PAGE 1: Inventory Dashboard
+         =================================================================== -->
+    <main id="dashboardView" class="dashboard-container" aria-label="Inventory Dashboard">
+      <section class="role-context-banner" aria-label="Active Role Context">
+        <div class="role-context-left">
+          <span id="roleContextPill" class="role-context-pill">Role</span>
+          <span id="roleContextText" class="role-context-text">Active workspace</span>
+        </div>
+        <span id="roleContextHint" class="role-context-hint">Click Low Stock or Out of Stock KPI cards to filter.</span>
+      </section>
+
+      <section class="kpi-strip" aria-label="Inventory KPIs">
+        <article class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Total SKUs</span>
+            <span class="kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+            </span>
+          </div>
+          <div class="kpi-value tabular-nums" id="kpiTotalSkus">0</div>
+          <div class="kpi-subtext" id="kpiTotalSubtext">Across all regional warehouses</div>
+        </article>
+
+        <article class="kpi-card kpi-clickable" id="kpiLowStockCard">
+          <div class="kpi-header">
+            <span class="kpi-label">Low Stock</span>
+            <span class="kpi-pill kpi-pill-warning">Reorder</span>
+          </div>
+          <div class="kpi-value tabular-nums kpi-text-warning" id="kpiLowStock">0</div>
+          <div class="kpi-subtext">At or below reorder point</div>
+        </article>
+
+        <article class="kpi-card kpi-clickable" id="kpiOutOfStockCard">
+          <div class="kpi-header">
+            <span class="kpi-label">Out of Stock</span>
+            <span class="kpi-pill kpi-pill-critical">Critical</span>
+          </div>
+          <div class="kpi-value tabular-nums kpi-text-critical" id="kpiOutOfStock">0</div>
+          <div class="kpi-subtext">Zero on-hand units</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label" id="kpiFourthLabel">Pending Restock Value</span>
+            <span class="kpi-pill kpi-pill-info" id="kpiFourthBadge">Active POs</span>
+          </div>
+          <div class="kpi-value tabular-nums kpi-text-info" id="kpiPendingValue">₹0</div>
+          <div class="kpi-subtext" id="kpiPendingSubtext">0 open purchase orders</div>
+        </article>
+      </section>
+
+      <section class="analytics-row" aria-label="Inventory Analytics">
+        <article class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Stock Health Distribution</h2>
+              <p class="card-subtitle">Live SKU breakdown in current scope</p>
+            </div>
+            <span class="card-meta tabular-nums" id="healthChartTotal">0 SKUs</span>
+          </div>
+          <div class="chart-body health-chart-body">
+            <div class="doughnut-wrap"><canvas id="healthChart"></canvas></div>
+            <div class="health-legend" id="healthLegend"></div>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Inbound vs. Outbound Movement</h2>
+              <p class="card-subtitle">Session receipts & order commitments</p>
+            </div>
+            <span class="card-meta">7-Day Window</span>
+          </div>
+          <div class="chart-body">
+            <div class="trend-wrap"><canvas id="movementChart"></canvas></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="card toolbar-card" aria-label="Inventory Filters and Actions">
+        <div class="toolbar-left">
+          <div class="toolbar-search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="tableSearchInput" class="toolbar-search-input" placeholder="Search SKU, product, supplier..." aria-label="Search inventory" />
+          </div>
+
+          <div class="category-pills" role="group" aria-label="Category filter">
+            <button type="button" class="filter-pill active" data-category="All">All</button>
+            <button type="button" class="filter-pill" data-category="Electronics">Electronics</button>
+            <button type="button" class="filter-pill" data-category="Raw Materials">Raw Materials</button>
+            <button type="button" class="filter-pill" data-category="Packaging">Packaging</button>
+            <button type="button" class="filter-pill" data-category="Spare Parts">Spare Parts</button>
+          </div>
+
+          <select id="statusFilterSelect" class="toolbar-select" aria-label="Status filter">
+            <option value="All">All Statuses</option>
+            <option value="Optimal">Optimal</option>
+            <option value="Low Stock">Low Stock</option>
+            <option value="Out of Stock">Out of Stock</option>
+            <option value="Restock Ordered">Restock Ordered</option>
+          </select>
+        </div>
+
+        <div class="toolbar-right">
+          <button type="button" id="exportCsvBtn" class="btn btn-secondary">Export CSV</button>
+          <button type="button" id="openAddItemBtn" class="btn btn-primary">+ Add Item (SKU)</button>
+        </div>
+      </section>
+
+      <section class="workspace-grid">
+        <div class="card table-card">
+          <div class="card-header table-card-header">
+            <div>
+              <h2 class="card-title">Inventory Master List</h2>
+              <p class="card-subtitle" id="tableCountText">Showing 0 of 0 items</p>
+            </div>
+            <button type="button" id="inlineResetBtn" class="btn-link hidden">Reset Filters</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table" id="inventoryTable">
+              <thead>
+                <tr>
+                  <th>SKU & Product</th>
+                  <th>Category & Warehouse</th>
+                  <th>On-Hand / Capacity</th>
+                  <th>Reorder Pt</th>
+                  <th class="text-right">Unit Price</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryTableBody"></tbody>
+            </table>
+          </div>
+
+          <div id="emptyState" class="empty-state hidden">
+            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            </svg>
+            <h3 id="emptyStateTitle" style="margin:0;font-size:15px;">No matching inventory items</h3>
+            <p id="emptyStateDesc" style="margin:0;color:var(--text-muted);font-size:13px;">Try clearing filters or click '+ Add Item (SKU)' to add your first SKU.</p>
+            <div style="display:flex;gap:10px;">
+              <button type="button" id="emptyAddItemBtn" class="btn btn-primary">+ Add Item (SKU)</button>
+              <button type="button" id="resetFiltersBtn" class="btn btn-secondary hidden">Reset Filters</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card activity-card" id="activityPanel" aria-label="Live Activity Feed">
+          <div class="card-header activity-header">
+            <div class="activity-title-group">
+              <h2 class="card-title">Live Activity Feed</h2>
+              <span class="activity-count tabular-nums" id="activityCount">0</span>
+            </div>
+            <button type="button" id="toggleActivityBtn" class="btn-icon-subtle" aria-expanded="true" title="Collapse or expand activity feed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="activity-body" id="activityBody">
+            <ul class="activity-list" id="activityFeedList"></ul>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <!-- ===================================================================
+         PAGE 2: Multimodal Document Insert, Analyzer & Auto-Order Module
+         =================================================================== -->
+    <main id="documentsView" class="dashboard-container hidden" aria-label="Documents and Auto-Order">
+      <section id="staffDocReadOnlyNotice" class="card hidden" style="padding:28px 24px;text-align:center;">
+        <h2 class="card-title" style="margin-bottom:6px;">Manager or Admin Access Required</h2>
+        <p class="card-subtitle" style="font-size:13.5px;max-width:560px;margin:0 auto;">
+          Bulk spreadsheet import, batch validation, and automated Purchase Order creation are restricted to <strong>Supply Manager</strong> and <strong>System Admin</strong> roles.
+        </p>
+      </section>
+
+      <section class="card doc-upload-card" id="docUploadCard">
+        <div class="card-header table-card-header">
+          <div>
+            <h2 class="card-title">Multimodal Procurement Intake & Requisition Analyzer</h2>
+            <p class="card-subtitle">Accepts Voice, Photo (OCR), and Documents (<code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, <code>.pdf</code>, <code>.txt</code>, <code>.json</code>) to compute orders dynamically.</p>
+          </div>
+          <div class="doc-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="file" id="docFileInput" accept=".xlsx,.xls,.csv,.txt,.json,.pdf" class="sr-only" />
+            <button type="button" id="downloadCsvTemplateBtn" class="btn btn-secondary btn-sm">Download CSV Template</button>
+            <button type="button" id="downloadXlsxTemplateBtn" class="btn btn-secondary btn-sm">Download Excel Template</button>
+            <button type="button" id="browseDocBtn" class="btn btn-primary btn-sm">Upload Spreadsheet / Doc</button>
+          </div>
+        </div>
+
+        <div class="doc-upload-body">
+          <div class="mm-intake-grid">
+            <div class="mm-card">
+              <div class="mm-card-top">
+                <strong>Voice Input</strong>
+                <div class="mm-actions">
+                  <button type="button" id="voiceRecordBtn" class="btn btn-secondary btn-sm">Record</button>
+                  <button type="button" id="voiceStopBtn" class="btn btn-secondary btn-sm" disabled>Stop</button>
+                </div>
+              </div>
+              <p class="card-subtitle">Speak restock lines or paste transcript below; parses dynamically.</p>
+            </div>
+
+            <div class="mm-card">
+              <div class="mm-card-top">
+                <strong>Photo / Notes (OCR)</strong>
+                <input type="file" id="photoFileInput" accept=".png,.jpg,.jpeg,.webp" class="sr-only" />
+                <button type="button" id="browsePhotoBtn" class="btn btn-secondary btn-sm">Upload Photo</button>
+              </div>
+              <p class="card-subtitle" id="photoFileLabel">No photo selected (.png, .jpg, .webp)</p>
+            </div>
+
+            <div class="mm-card">
+              <div class="mm-card-top">
+                <strong>Documents</strong>
+                <span class="kpi-pill kpi-pill-info">.xlsx / .csv / .pdf / .txt</span>
+              </div>
+              <p class="card-subtitle">Drop any file below or use the CSV / Excel templates above.</p>
+            </div>
+          </div>
+
+          <div id="multimodalStatus" class="mm-status" aria-live="polite"></div>
+
+          <div id="docDropZone" class="doc-dropzone" tabindex="0" role="button" aria-label="Drop spreadsheet or document here or click to upload">
+            <svg class="doc-drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <div class="doc-drop-title" id="docFileNameLabel">Drag & drop an Excel (.xlsx/.xls), CSV, TXT, JSON, or PDF file here</div>
+            <div class="doc-drop-sub">Template columns: <code>sku, productName, warehouse, quantity, unitPrice, supplier, reorderPoint</code></div>
+          </div>
+
+          <div class="doc-editor-wrap">
+            <label for="docRawText" class="po-input-label">Transcript / OCR / Spreadsheet Preview (Editable)</label>
+            <textarea id="docRawText" class="doc-textarea" rows="5" placeholder="Record voice, upload a photo/document, or paste lines to analyze dynamically..."></textarea>
+          </div>
+
+          <div class="doc-action-bar">
+            <button type="button" id="analyzeDocBtn" class="btn btn-primary">Analyze & Validate Batch</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="kpi-strip kpi-strip-5 hidden" id="docSummaryStrip" aria-label="Batch Validation Summary">
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Total Rows</span><span class="kpi-pill kpi-pill-info" id="docBatchIdBadge">Batch</span></div>
+          <div class="kpi-value tabular-nums" id="docTotalItems">0</div>
+          <div class="kpi-subtext" id="docParsedFilename">No file analyzed</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Ready to Order</span><span class="kpi-pill kpi-pill-info">Valid</span></div>
+          <div class="kpi-value tabular-nums kpi-text-info" id="docReadyCount">0</div>
+          <div class="kpi-subtext">VALID_SHORTAGE & NEW_SKU</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Warnings</span><span class="kpi-pill kpi-pill-warning">Review</span></div>
+          <div class="kpi-value tabular-nums kpi-text-warning" id="docWarningsCount">0</div>
+          <div class="kpi-subtext">MISSING_SKU, DUPLICATE, MISMATCH</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Errors</span><span class="kpi-pill kpi-pill-critical">Invalid</span></div>
+          <div class="kpi-value tabular-nums kpi-text-critical" id="docErrorsCount">0</div>
+          <div class="kpi-subtext">INVALID_ROW (excluded)</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Estimated Total Value</span><span class="kpi-pill kpi-pill-info">INR (₹)</span></div>
+          <div class="kpi-value tabular-nums kpi-text-info" id="docEstimatedBudget">₹0</div>
+          <div class="kpi-subtext">Selected / valid order total</div>
+        </article>
+      </section>
+
+      <section class="card table-card hidden" id="docReviewCard">
+        <div class="card-header table-card-header" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 class="card-title">Batch Validation & Inline Editor</h2>
+            <p class="card-subtitle">Match missing SKUs, edit quantities or suppliers inline, export .xlsx, and commit orders</p>
+          </div>
+          <div class="doc-mode-controls" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="category-pills" role="group" aria-label="Order Mode">
+              <button type="button" id="modeReviewBtn" class="filter-pill active" data-order-mode="review">Review & Order Selected</button>
+              <button type="button" id="modeAutoBtn" class="filter-pill" data-order-mode="auto">Auto-Order Valid Rows</button>
+            </div>
+            <div id="budgetCapWrap" class="hidden" style="display:flex;align-items:center;gap:6px;">
+              <label for="batchBudgetCapInput" style="font-size:12px;font-weight:600;color:var(--text-secondary);">Budget Cap (₹):</label>
+              <input type="number" id="batchBudgetCapInput" class="doc-qty-input tabular-nums" style="width:110px;" placeholder="Optional" min="1" />
+            </div>
+            <button type="button" id="exportBatchXlsxBtn" class="btn btn-secondary btn-sm">Export Batch (.xlsx)</button>
+            <button type="button" id="orderRequiredBtn" class="btn btn-primary">Create Purchase Orders</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>SKU & Product</th>
+                <th>Warehouse</th>
+                <th>Supplier (Editable)</th>
+                <th>Validation Flags</th>
+                <th class="text-right">In Stock</th>
+                <th class="text-right">Order Qty</th>
+                <th class="text-right">Unit Price (₹)</th>
+                <th class="text-right">Line Total (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="docReviewTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================
+         PAGE 3: Admin Data & Audit Logs View (Admin Role Only)
+         =================================================================== -->
+    <main id="adminAuditView" class="dashboard-container hidden" aria-label="Admin Data and Audit Logs">
+      <section class="kpi-strip">
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Total Users</span><span class="kpi-pill kpi-pill-info">Users</span></div>
+          <div class="kpi-value tabular-nums" id="adminUsersCount">0</div>
+          <div class="kpi-subtext">Registered via Sign Up</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Total Audit Events</span><span class="kpi-pill kpi-pill-info">AuditLogs</span></div>
+          <div class="kpi-value tabular-nums" id="adminTotalAuditCount">0</div>
+          <div class="kpi-subtext">All logins, SKUs, docs & POs</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Documents Analyzed</span><span class="kpi-pill kpi-pill-info">Documents</span></div>
+          <div class="kpi-value tabular-nums kpi-text-info" id="adminDocsCount">0</div>
+          <div class="kpi-subtext">Stored requisitions & lists</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Total Purchase Orders</span><span class="kpi-pill kpi-pill-info">PurchaseOrders</span></div>
+          <div class="kpi-value tabular-nums kpi-text-info" id="adminPoCount">0</div>
+          <div class="kpi-subtext">Manual & document-generated</div>
+        </article>
+      </section>
+
+      <section class="card toolbar-card">
+        <div class="toolbar-left">
+          <div class="category-pills" role="tablist" aria-label="Centralized Data Tables">
+            <button type="button" class="filter-pill admin-subtab active" data-admin-tab="audit" role="tab" aria-selected="true">Audit Logs</button>
+            <button type="button" class="filter-pill admin-subtab" data-admin-tab="users" role="tab" aria-selected="false">Users Registry</button>
+            <button type="button" class="filter-pill admin-subtab" data-admin-tab="pos" role="tab" aria-selected="false">Purchase Orders</button>
+            <button type="button" class="filter-pill admin-subtab" data-admin-tab="docs" role="tab" aria-selected="false">Uploaded Documents</button>
+          </div>
+          <div class="toolbar-search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="auditSearchInput" class="toolbar-search-input" placeholder="Search actor, SKU, PO, document..." aria-label="Search centralized admin records" />
+          </div>
+          <select id="auditActionFilter" class="toolbar-select" aria-label="Filter by action or role">
+            <option value="All">All Actions & Roles</option>
+            <option value="User Sign-Up">User Sign-Up</option>
+            <option value="Sign In">Sign In</option>
+            <option value="Failed Login">Failed Login</option>
+            <option value="Sign Out">Sign Out</option>
+            <option value="Item Added">Item Added</option>
+            <option value="Stock Adjustment">Stock Adjustment</option>
+            <option value="Item Deleted">Item Deleted</option>
+            <option value="Document Analyzed">Document Analyzed</option>
+            <option value="Batch Upload">Batch Upload</option>
+            <option value="PO Created">PO Created</option>
+            <option value="Role:Staff">Role: Staff</option>
+            <option value="Role:Manager">Role: Manager</option>
+            <option value="Role:Admin">Role: Admin</option>
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <button type="button" id="exportAuditCsvBtn" class="btn btn-secondary">Export CSV</button>
+          <button type="button" id="clearAllDataBtn" class="btn btn-secondary" style="color:var(--status-critical-text);">Clear All Data</button>
+        </div>
+      </section>
+
+      <section class="card table-card" id="auditLogsPanel">
+        <div class="card-header table-card-header"><div><h2 class="card-title">Centralized Audit Logs</h2><p class="card-subtitle">Permanent chronological record of every user action</p></div></div>
+        <div class="table-responsive"><table class="inventory-table"><thead><tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Role</th><th>Target</th><th>Details</th></tr></thead><tbody id="auditLogsTableBody"></tbody></table></div>
+      </section>
+
+      <section class="card table-card hidden" id="usersRegistryPanel">
+        <div class="card-header table-card-header"><div><h2 class="card-title">Users Registry</h2><p class="card-subtitle">Every user registered via the Sign Up page</p></div></div>
+        <div class="table-responsive"><table class="inventory-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Assigned Warehouse</th><th>Created At</th><th>Last Login</th></tr></thead><tbody id="usersRegistryTableBody"></tbody></table></div>
+      </section>
+
+      <section class="card table-card hidden" id="purchaseOrdersPanel">
+        <div class="card-header table-card-header"><div><h2 class="card-title">Purchase Orders</h2><p class="card-subtitle">Manual and document-generated replenishment orders</p></div></div>
+        <div class="table-responsive"><table class="inventory-table"><thead><tr><th>PO Number</th><th>SKU</th><th>Product</th><th class="text-right">Quantity</th><th class="text-right">Total Value (₹)</th><th>Requested By</th><th>Source</th><th>Timestamp</th><th>Status</th></tr></thead><tbody id="purchaseOrdersTableBody"></tbody></table></div>
+      </section>
+
+      <section class="card table-card hidden" id="uploadedDocsPanel">
+        <div class="card-header table-card-header"><div><h2 class="card-title">Uploaded Documents</h2><p class="card-subtitle">Analyzed requisitions, invoices, and stock lists</p></div></div>
+        <div class="table-responsive"><table class="inventory-table"><thead><tr><th>Batch ID</th><th>Document Name</th><th>Uploaded By</th><th>Role</th><th>Upload Date</th><th>Status</th><th class="text-right">Items Parsed</th><th class="text-right">POs Generated</th><th class="text-right">Action</th></tr></thead><tbody id="uploadedDocsTableBody"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modals -->
+  <div id="restockModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div><span class="modal-eyebrow">StockPulse Procurement</span><h2 id="modalTitle" class="modal-title">Create Purchase Order</h2></div>
+        <button type="button" id="closeModalBtn" class="btn-icon-subtle" aria-label="Close modal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+      <form id="restockForm" class="modal-body">
+        <div class="po-sku-banner"><div class="po-sku-id tabular-nums" id="poSkuId">SKU-0000</div><div class="po-product-name" id="poProductName">Product Name</div></div>
+        <div class="po-details-grid">
+          <div class="po-detail-item"><span class="po-detail-label">Warehouse</span><span class="po-detail-value" id="poWarehouse">-</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">Supplier</span><span class="po-detail-value" id="poSupplier">-</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">Current Stock</span><span class="po-detail-value tabular-nums" id="poCurrentStock">0</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">Max Capacity</span><span class="po-detail-value tabular-nums" id="poMaxCapacity">0</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">Unit Price</span><span class="po-detail-value tabular-nums" id="poUnitPrice">₹0</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">Suggested Qty</span><span class="po-detail-value tabular-nums" id="poSuggestedQty">0</span></div>
+        </div>
+        <div class="po-input-group"><label for="poOrderQty" class="po-input-label">Order Quantity (Units)</label><input type="number" id="poOrderQty" class="po-number-input tabular-nums" min="1" max="50000" required /></div>
+        <div class="po-total-bar"><span class="po-total-label">Total Purchase Order Value</span><span class="po-total-value tabular-nums" id="poTotalCost">₹0</span></div>
+        <div class="modal-footer"><button type="button" id="cancelModalBtn" class="btn btn-secondary">Cancel</button><button type="submit" id="confirmPoBtn" class="btn btn-primary">Create Purchase Order</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="adjustModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adjustModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div><span class="modal-eyebrow">Warehouse Floor Operations</span><h2 id="adjustModalTitle" class="modal-title">Adjust On-Hand Stock</h2></div>
+        <button type="button" id="closeAdjustModalBtn" class="btn-icon-subtle" aria-label="Close modal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+      <form id="adjustForm" class="modal-body">
+        <div class="po-sku-banner"><div class="po-sku-id tabular-nums" id="adjSkuId">SKU-0000</div><div class="po-product-name" id="adjProductName">Product Name</div></div>
+        <div class="po-details-grid">
+          <div class="po-detail-item"><span class="po-detail-label">Warehouse</span><span class="po-detail-value" id="adjWarehouse">-</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">Current On-Hand</span><span class="po-detail-value tabular-nums" id="adjCurrentStock">0</span></div>
+        </div>
+        <div class="po-input-group"><label for="adjDeltaQty" class="po-input-label">Quantity Change</label><input type="number" id="adjDeltaQty" class="po-number-input tabular-nums" value="-10" required /><span class="po-input-hint" id="adjPreviewText">New stock will be 0 units.</span></div>
+        <div class="modal-footer"><button type="button" id="cancelAdjustModalBtn" class="btn btn-secondary">Cancel</button><button type="submit" class="btn btn-primary">Record Stock Adjustment</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="addItemModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addItemTitle">
+    <div class="modal-dialog" style="max-width:540px;">
+      <div class="modal-header">
+        <div><span class="modal-eyebrow">Master Data Entry</span><h2 id="addItemTitle" class="modal-title">Add Inventory Item (SKU)</h2></div>
+        <button type="button" id="closeAddItemBtn" class="btn-icon-subtle" aria-label="Close modal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+      <form id="addItemForm" class="modal-body">
+        <div class="po-details-grid" style="background:transparent;border:none;padding:0;gap:12px;">
+          <div class="po-input-group"><label for="addSkuInput" class="po-input-label">SKU ID</label><input type="text" id="addSkuInput" class="po-number-input tabular-nums" placeholder="e.g. MAT-10099" required /></div>
+          <div class="po-input-group"><label for="addNameInput" class="po-input-label">Product Name</label><input type="text" id="addNameInput" class="po-number-input" placeholder="e.g. Industrial PLC Module" required /></div>
+          <div class="po-input-group"><label for="addCategorySelect" class="po-input-label">Category</label><select id="addCategorySelect" class="po-number-input"><option value="Electronics">Electronics</option><option value="Raw Materials">Raw Materials</option><option value="Packaging">Packaging</option><option value="Spare Parts">Spare Parts</option></select></div>
+          <div class="po-input-group"><label for="addWarehouseSelect" class="po-input-label">Warehouse</label><select id="addWarehouseSelect" class="po-number-input"><option value="Chennai Hub">Chennai Hub</option><option value="Bengaluru DC">Bengaluru DC</option><option value="Mumbai Depot">Mumbai Depot</option></select></div>
+          <div class="po-input-group"><label for="addQtyInput" class="po-input-label">On-Hand Quantity</label><input type="number" id="addQtyInput" class="po-number-input tabular-nums" min="0" value="50" required /></div>
+          <div class="po-input-group"><label for="addMaxCapInput" class="po-input-label">Max Capacity</label><input type="number" id="addMaxCapInput" class="po-number-input tabular-nums" min="1" value="200" required /></div>
+          <div class="po-input-group"><label for="addReorderInput" class="po-input-label">Reorder Point</label><input type="number" id="addReorderInput" class="po-number-input tabular-nums" min="0" value="25" required /></div>
+          <div class="po-input-group"><label for="addPriceInput" class="po-input-label">Unit Price (₹)</label><input type="number" id="addPriceInput" class="po-number-input tabular-nums" min="1" value="1500" required /></div>
+        </div>
+        <div class="po-input-group"><label for="addSupplierInput" class="po-input-label">Supplier Name</label><input type="text" id="addSupplierInput" class="po-number-input" placeholder="e.g. Siemens Industrial India" required /></div>
+        <div class="modal-footer"><button type="button" id="cancelAddItemBtn" class="btn btn-secondary">Cancel</button><button type="submit" class="btn btn-primary">Save Inventory Item</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="accessDeniedModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="accessDeniedTitle">
+    <div class="modal-dialog" style="max-width:420px;">
+      <div class="modal-header">
+        <div><span class="modal-eyebrow" style="color:var(--status-critical-text);">Role Access Guard</span><h2 id="accessDeniedTitle" class="modal-title">Admin Access Required</h2></div>
+        <button type="button" id="closeAccessDeniedBtn" class="btn-icon-subtle" aria-label="Close modal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;color:var(--text-secondary);font-size:13.5px;">The <strong>Admin Data & Audit Logs</strong> workspace requires the <code>Admin</code> role.</p>
+        <div class="modal-footer"><button type="button" id="okAccessDeniedBtn" class="btn btn-primary">Understood</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="docSummaryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="docSummaryTitle">
+    <div class="modal-dialog" style="max-width:580px;">
+      <div class="modal-header">
+        <div><span class="modal-eyebrow">Document Analysis Snapshot</span><h2 id="docSummaryTitle" class="modal-title">Document Summary</h2></div>
+        <button type="button" id="closeDocSummaryBtn" class="btn-icon-subtle" aria-label="Close modal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+      <div class="modal-body">
+        <div id="docSummaryContent" class="doc-summary-content"></div>
+        <div class="modal-footer"><button type="button" id="okDocSummaryBtn" class="btn btn-primary">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="btp-store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "sap-live-inventory-restock",
+  "version": "1.0.0",
+  "description": "SAP Fiori Morning Horizon Real-Time Inventory & Restock Dashboard with BTP Option 1 CAP/XSUAA Scaffold",
+  "scripts": {
+    "start": "npx serve -l 8765 .",
+    "cds:watch": "cds watch"
+  },
+  "cds": {
+    "requires": {
+      "db": {
+        "kind": "postgres",
+        "impl": "@cap-js/postgres"
+      },
+      "auth": {
+        "kind": "xsuaa"
+      }
+    }
+  }
+}

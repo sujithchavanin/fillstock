@@ -1,0 +1,188 @@
+(() => {
+  'use strict';
+
+  const KEYS = {
+    USERS: 'stockpulse_users_v1',
+    SESSION: 'stockpulse_session_v1',
+    INVENTORY: 'stockpulse_inventory_v1',
+    AUDIT: 'stockpulse_audit_v1',
+    POS: 'stockpulse_pos_v1',
+    DOCS: 'stockpulse_docs_v1'
+  };
+
+  const ROLE_LABELS = {
+    Admin: 'System Admin',
+    Manager: 'Supply Manager',
+    Staff: 'Operations Staff'
+  };
+
+  const DEFAULT_INVENTORY = [
+    { sku: 'MAT-10001', name: 'Servo Drive 5kW', category: 'Electronics', warehouse: 'Chennai Hub', supplier: 'ABB India', currentStock: 12, maxCapacity: 100, reorderPoint: 25, unitPrice: 18500, status: 'Low Stock', pendingPoValue: 0, pendingPoQty: 0 },
+    { sku: 'MAT-10002', name: 'Copper Busbar 40mm', category: 'Raw Materials', warehouse: 'Bengaluru DC', supplier: 'Hindalco', currentStock: 0, maxCapacity: 300, reorderPoint: 50, unitPrice: 1420, status: 'Out of Stock', pendingPoValue: 0, pendingPoQty: 0 },
+    { sku: 'MAT-10003', name: 'Corrugated Export Carton', category: 'Packaging', warehouse: 'Mumbai Depot', supplier: 'PackCraft', currentStock: 420, maxCapacity: 600, reorderPoint: 120, unitPrice: 85, status: 'Optimal', pendingPoValue: 0, pendingPoQty: 0 },
+    { sku: 'MAT-10004', name: 'Pneumatic Seal Kit', category: 'Spare Parts', warehouse: 'Chennai Hub', supplier: 'Festo India', currentStock: 18, maxCapacity: 120, reorderPoint: 30, unitPrice: 960, status: 'Low Stock', pendingPoValue: 0, pendingPoQty: 0 }
+  ];
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  function initialsFromName(name) {
+    return String(name || 'SP')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('') || 'SP';
+  }
+
+  function ensureSeeded() {
+    if (!localStorage.getItem(KEYS.USERS)) {
+      writeJson(KEYS.USERS, [
+        { displayName: 'Admin User', username: 'admin@stockpulse.local', password: 'Password123', role: 'Admin', roleLabel: ROLE_LABELS.Admin, warehouse: 'Chennai Hub', createdAt: new Date().toISOString(), lastLogin: null },
+        { displayName: 'Supply Manager', username: 'manager@stockpulse.local', password: 'Password123', role: 'Manager', roleLabel: ROLE_LABELS.Manager, warehouse: 'Chennai Hub', createdAt: new Date().toISOString(), lastLogin: null },
+        { displayName: 'Floor Staff', username: 'staff@stockpulse.local', password: 'Password123', role: 'Staff', roleLabel: ROLE_LABELS.Staff, warehouse: 'Chennai Hub', createdAt: new Date().toISOString(), lastLogin: null }
+      ]);
+    }
+    if (!localStorage.getItem(KEYS.INVENTORY)) writeJson(KEYS.INVENTORY, DEFAULT_INVENTORY);
+    if (!localStorage.getItem(KEYS.AUDIT)) writeJson(KEYS.AUDIT, []);
+    if (!localStorage.getItem(KEYS.POS)) writeJson(KEYS.POS, []);
+    if (!localStorage.getItem(KEYS.DOCS)) writeJson(KEYS.DOCS, []);
+  }
+
+  function logAudit(entry) {
+    ensureSeeded();
+    const logs = readJson(KEYS.AUDIT, []);
+    logs.unshift({
+      id: `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+      action: entry.action || 'Event',
+      actor: entry.actor || 'System',
+      actorRole: entry.actorRole || 'Manager',
+      targetSku: entry.targetSku || '',
+      warehouse: entry.warehouse || 'All Warehouses',
+      details: entry.details || ''
+    });
+    writeJson(KEYS.AUDIT, logs);
+  }
+
+  function registerUser({ fullName, email, password, role, warehouse }) {
+    ensureSeeded();
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const users = readJson(KEYS.USERS, []);
+    if (users.some((u) => u.username.toLowerCase() === normalizedEmail)) {
+      return { ok: false, error: 'An account with that email already exists.' };
+    }
+    const safeRole = ROLE_LABELS[role] ? role : 'Manager';
+    const user = {
+      displayName: String(fullName || normalizedEmail).trim(),
+      username: normalizedEmail,
+      password: String(password || ''),
+      role: safeRole,
+      roleLabel: ROLE_LABELS[safeRole],
+      warehouse: warehouse || 'Chennai Hub',
+      createdAt: new Date().toISOString(),
+      lastLogin: new Date().toISOString()
+    };
+    users.push(user);
+    writeJson(KEYS.USERS, users);
+    logAudit({ action: 'User Sign-Up', actor: user.displayName, actorRole: user.role, targetSku: user.username, warehouse: user.warehouse, details: `Registered as ${user.roleLabel}.` });
+    const session = { ...user, initials: initialsFromName(user.displayName) };
+    writeJson(KEYS.SESSION, session);
+    return { ok: true, user: session };
+  }
+
+  function authenticate(username, password) {
+    ensureSeeded();
+    const id = String(username || '').trim().toLowerCase();
+    const users = readJson(KEYS.USERS, []);
+    const found = users.find((u) => u.username.toLowerCase() === id && u.password === password);
+    if (!found) {
+      logAudit({ action: 'Failed Login', actor: id || 'Unknown', actorRole: 'Guest', targetSku: id, warehouse: '-', details: 'Invalid credentials.' });
+      return { ok: false, error: 'Invalid email/username or password.' };
+    }
+    found.lastLogin = new Date().toISOString();
+    writeJson(KEYS.USERS, users);
+    logAudit({ action: 'Sign In', actor: found.displayName, actorRole: found.role, targetSku: found.username, warehouse: found.warehouse, details: 'Signed in to workspace.' });
+    const session = { ...found, initials: initialsFromName(found.displayName) };
+    writeJson(KEYS.SESSION, session);
+    return { ok: true, user: session };
+  }
+
+  function getSession() {
+    const s = readJson(KEYS.SESSION, null);
+    return s ? { ...s, initials: initialsFromName(s.displayName) } : null;
+  }
+
+  function clearSession() {
+    const s = getSession();
+    if (s) logAudit({ action: 'Sign Out', actor: s.displayName, actorRole: s.role, targetSku: s.username, warehouse: s.warehouse, details: 'Signed out.' });
+    localStorage.removeItem(KEYS.SESSION);
+  }
+
+  function getInventory() { ensureSeeded(); return readJson(KEYS.INVENTORY, []); }
+  function saveInventory(items) { writeJson(KEYS.INVENTORY, items); }
+  function getAuditLogs() { ensureSeeded(); return readJson(KEYS.AUDIT, []); }
+  function getUsers() { ensureSeeded(); return readJson(KEYS.USERS, []); }
+  function getPurchaseOrders() { ensureSeeded(); return readJson(KEYS.POS, []); }
+  function getDocuments() { ensureSeeded(); return readJson(KEYS.DOCS, []); }
+
+  function recordPurchaseOrder(po) {
+    ensureSeeded();
+    const pos = readJson(KEYS.POS, []);
+    pos.unshift({ ...po, createdAt: new Date().toISOString(), status: po.status || 'Open' });
+    writeJson(KEYS.POS, pos);
+  }
+
+  function recordDocument(doc) {
+    ensureSeeded();
+    const docs = readJson(KEYS.DOCS, []);
+    docs.unshift({ id: `DOC-${Date.now()}`, uploadedAt: new Date().toISOString(), ...doc });
+    writeJson(KEYS.DOCS, docs);
+  }
+
+  function updateDocumentBatch(batchId, patch) {
+    ensureSeeded();
+    const docs = readJson(KEYS.DOCS, []);
+    const target = docs.find((d) => d.batchId === batchId || d.id === batchId);
+    if (target) {
+      Object.assign(target, patch);
+      writeJson(KEYS.DOCS, docs);
+    }
+  }
+
+  function clearAllData() {
+    Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
+    ensureSeeded();
+  }
+
+  window.BtpStore = {
+    ensureSeeded,
+    logAudit,
+    registerUser,
+    authenticate,
+    getSession,
+    clearSession,
+    getInventory,
+    saveInventory,
+    getAuditLogs,
+    getUsers,
+    getPurchaseOrders,
+    getDocuments,
+    recordPurchaseOrder,
+    recordDocument,
+    updateDocumentBatch,
+    clearAllData
+  };
+})();

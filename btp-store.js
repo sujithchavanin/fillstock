@@ -55,7 +55,7 @@
         { displayName: 'Floor Staff', username: 'staff@stockpulse.local', password: 'Password123', role: 'Staff', roleLabel: ROLE_LABELS.Staff, warehouse: 'Chennai Hub', createdAt: new Date().toISOString(), lastLogin: null }
       ]);
     }
-    if (!localStorage.getItem(KEYS.INVENTORY)) writeJson(KEYS.INVENTORY, DEFAULT_INVENTORY);
+    if (!localStorage.getItem(KEYS.INVENTORY)) writeJson(KEYS.INVENTORY, []);
     if (!localStorage.getItem(KEYS.AUDIT)) writeJson(KEYS.AUDIT, []);
     if (!localStorage.getItem(KEYS.POS)) writeJson(KEYS.POS, []);
     if (!localStorage.getItem(KEYS.DOCS)) writeJson(KEYS.DOCS, []);
@@ -64,12 +64,22 @@
   function logAudit(entry) {
     ensureSeeded();
     const logs = readJson(KEYS.AUDIT, []);
+    const currentSession = readJson(KEYS.SESSION, null);
+    const nowMs = Date.now();
+    const actorName = entry.userName || entry.actor || (currentSession ? currentSession.displayName : 'System');
+    const userId = String(entry.userId || (currentSession ? currentSession.username : actorName)).toLowerCase();
+    const role = entry.role || entry.actorRole || (currentSession ? currentSession.role : 'Manager');
     logs.unshift({
-      id: `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      timestamp: new Date().toISOString(),
+      id: `AUD-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date(nowMs).toISOString(),
+      timestampMs: nowMs,
+      sessionLoginAt: currentSession ? currentSession.loginTimestamp || nowMs : nowMs,
+      userId,
+      userName: actorName,
+      role,
       action: entry.action || 'Event',
-      actor: entry.actor || 'System',
-      actorRole: entry.actorRole || 'Manager',
+      actor: actorName,
+      actorRole: role,
       targetSku: entry.targetSku || '',
       warehouse: entry.warehouse || 'All Warehouses',
       details: entry.details || ''
@@ -97,8 +107,9 @@
     };
     users.push(user);
     writeJson(KEYS.USERS, users);
-    logAudit({ action: 'User Sign-Up', actor: user.displayName, actorRole: user.role, targetSku: user.username, warehouse: user.warehouse, details: `Registered as ${user.roleLabel}.` });
-    const session = { ...user, initials: initialsFromName(user.displayName) };
+    logAudit({ action: 'User Sign-Up', userId: user.username, userName: user.displayName, actor: user.displayName, actorRole: user.role, targetSku: user.username, warehouse: user.warehouse, details: `Registered as ${user.roleLabel}.` });
+    const loginTimestamp = Date.now() + 1;
+    const session = { ...user, loginTimestamp, initials: initialsFromName(user.displayName) };
     writeJson(KEYS.SESSION, session);
     return { ok: true, user: session };
   }
@@ -109,20 +120,26 @@
     const users = readJson(KEYS.USERS, []);
     const found = users.find((u) => u.username.toLowerCase() === id && u.password === password);
     if (!found) {
-      logAudit({ action: 'Failed Login', actor: id || 'Unknown', actorRole: 'Guest', targetSku: id, warehouse: '-', details: 'Invalid credentials.' });
+      logAudit({ action: 'Failed Login', userId: id || 'unknown', userName: id || 'Unknown', actor: id || 'Unknown', actorRole: 'Guest', targetSku: id, warehouse: '-', details: 'Invalid credentials.' });
       return { ok: false, error: 'Invalid email/username or password.' };
     }
     found.lastLogin = new Date().toISOString();
     writeJson(KEYS.USERS, users);
-    logAudit({ action: 'Sign In', actor: found.displayName, actorRole: found.role, targetSku: found.username, warehouse: found.warehouse, details: 'Signed in to workspace.' });
-    const session = { ...found, initials: initialsFromName(found.displayName) };
+    logAudit({ action: 'Sign In', userId: found.username, userName: found.displayName, actor: found.displayName, actorRole: found.role, targetSku: found.username, warehouse: found.warehouse, details: 'Signed in to workspace.' });
+    const loginTimestamp = Date.now() + 1;
+    const session = { ...found, loginTimestamp, initials: initialsFromName(found.displayName) };
     writeJson(KEYS.SESSION, session);
     return { ok: true, user: session };
   }
 
   function getSession() {
     const s = readJson(KEYS.SESSION, null);
-    return s ? { ...s, initials: initialsFromName(s.displayName) } : null;
+    if (!s) return null;
+    return {
+      ...s,
+      loginTimestamp: Number(s.loginTimestamp || Date.parse(s.lastLogin || '') || Date.now()),
+      initials: initialsFromName(s.displayName)
+    };
   }
 
   function clearSession() {
@@ -148,7 +165,8 @@
   function recordDocument(doc) {
     ensureSeeded();
     const docs = readJson(KEYS.DOCS, []);
-    docs.unshift({ id: `DOC-${Date.now()}`, uploadedAt: new Date().toISOString(), ...doc });
+    const id = doc.batchId || doc.id || `DOC-${Date.now()}`;
+    docs.unshift({ id, batchId: id, uploadedAt: new Date().toISOString(), ...doc });
     writeJson(KEYS.DOCS, docs);
   }
 
@@ -167,6 +185,22 @@
     ensureSeeded();
   }
 
+  function getScopedActivityLogs(currentUser) {
+    const logs = getAuditLogs();
+    if (!currentUser) return [];
+    if (currentUser.role === 'Admin') return logs;
+    const uid = String(currentUser.username || '').toLowerCase();
+    const uname = String(currentUser.displayName || '').toLowerCase();
+    const loginTs = Number(currentUser.loginTimestamp || 0);
+    return logs.filter((ev) => {
+      const evTs = Number(ev.timestampMs || Date.parse(ev.timestamp) || 0);
+      const evUid = String(ev.userId || '').toLowerCase();
+      const evUname = String(ev.userName || ev.actor || '').toLowerCase();
+      const isOwner = (uid && evUid === uid) || (uname && evUname === uname);
+      return isOwner && evTs >= loginTs;
+    });
+  }
+
   window.BtpStore = {
     ensureSeeded,
     logAudit,
@@ -177,6 +211,7 @@
     getInventory,
     saveInventory,
     getAuditLogs,
+    getScopedActivityLogs,
     getUsers,
     getPurchaseOrders,
     getDocuments,
